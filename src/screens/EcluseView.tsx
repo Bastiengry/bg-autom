@@ -14,10 +14,13 @@ export function EcluseView({
   outputs: Record<string, boolean>;
 }) {
   const sasWater = 8 + 0.72 * sys.lvl;
-  // Porte aval : ferm\u00e9e, elle isole le sas jusqu\u2019au niveau amont ; ouverte, elle affleure l\u2019eau du sas.
+  // Les deux portes sont des murs identiques : ferm\u00e9es, elles montent jusqu\u2019au plan
+  // d\u2019eau le plus haut (niveau amont) : elles d\u00e9passent toujours l\u2019eau qu\u2019elles
+  // retiennent ; ouvertes, elles s\u2019effacent au ras de l\u2019eau du sas pour laisser passer
+  // le bateau. (Avant v0.3.7, la porte amont ferm\u00e9e suivait le niveau du sas : elle
+  // \u00ab flottait \u00bb sur l\u2019eau pendant remplissage/vidange.)
   const doorAvH = sasWater + (1 - sys.pAv / 100) * (AMONT_WATER - sasWater);
-  // Porte amont : ferm\u00e9e, elle descend jusqu\u2019au niveau aval ; ouverte, elle affleure l\u2019eau du sas.
-  const doorAmH = AVAL_WATER + (1 - sys.pAm / 100) * (sasWater - AVAL_WATER);
+  const doorAmH = sasWater + (1 - sys.pAm / 100) * (AMONT_WATER - sasWater);
   const boat = sys.boat;
   const sens = sys.sens === 'desc' ? '\u2193' : '\u2191';
 
