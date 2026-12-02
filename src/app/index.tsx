@@ -72,6 +72,17 @@ export default function Home() {
         </Card>
       ))}
 
+      <Card style={styles.quizCard}>
+        <SectionTitle>🧠 Quiz & Réflexes</SectionTitle>
+        <Text style={styles.p}>
+          Reconnaissance des composants (images), quiz réflexes sur la mise à jour d’un programme,
+          vocabulaire et sécurité des procédés — avec le cours « Les réflexes à adopter ».
+        </Text>
+        <View style={styles.row}>
+          <Pill label="Ouvrir les quiz" tone="accent" onPress={() => router.push('/quiz')} />
+        </View>
+      </Card>
+
       <Card>
         <SectionTitle>Vocabulaire automate</SectionTitle>
         <Text style={styles.list}>
@@ -84,6 +95,7 @@ export default function Home() {
 
 const styles = StyleSheet.create({
   mission: { gap: 8 },
+  quizCard: { gap: 8 },
   p: { color: C.dim, fontSize: 13, lineHeight: 19, marginTop: 8 },
   list: { color: C.text, fontSize: 13, lineHeight: 21, fontFamily: 'monospace' },
   editorCard: { gap: 8 },

@@ -177,12 +177,35 @@ IEC 62443) ferait l'objet d'une application séparée.
 Les programmes sont **sauvegardés automatiquement** (AsyncStorage) par langage et par machine
 (clé `bgautom.programs.v3`).
 
+## Quiz & Réflexes
+
+Un module d'évaluation (routes `/quiz`) avec **4 quiz** (questions et propositions mélangées à
+chaque partie, explication après chaque réponse, score final) et le **cours « Les réflexes à
+adopter »** en 8 fiches :
+
+1. **🛠️ Réflexes : mise à jour & précautions** (16 questions) — sauvegarde préalable, simulation
+   avant téléchargement, automate en STOP, prévention des opérateurs, essai à vide, versioning,
+   diagnostic, protection par mot de passe.
+2. **👁️ Reconnaissance : symboles & composants** (16 questions) — un dessin s'affiche (SVG :
+   contacts NO/NF, bobines Set, bloc TON, capteur inductif/photoélectrique, poussoir, arrêt
+   d'urgence, moteur, électrovanne, cuve à niveaux, feu, barrière, étape Grafcet, voyant) et
+   l'utilisateur identifie le composant parmi 4 propositions.
+3. **🔤 Vocabulaire de l'automate** (10 questions) — entrées/sorties, relais interne, cycle de
+   balayage, TON/TOF, Set/Reset, fronts, transitions Grafcet, compteurs.
+4. **⚠️ Sécurité des procédés** (8 questions) — situations tirées des machines du labo (train sur
+   un passage à niveau barrière ouverte, porte d'écluse hors égalisation, vert/vert…).
+
+Le cours couvre : le cycle de l'automate, la marche à suivre de modification d'un programme (6
+étapes), les précautions de téléchargement, les essais après mise en service, l'arrêt d'urgence,
+la consignation (LOTO), les règles de forçage/débogage et la liste de ce qu'on ne fait **jamais**.
+
 ## Architecture
 
 ```
 src/
-  app/            # Expo Router : accueil, /editor/[mode]?machine=, /simulation/[mode]?machine=
-  components/     # ui, ConditionListEditor, TankView, FeuxView
+  app/            # Expo Router : accueil, /editor/[mode]?machine=, /simulation/[mode]?machine=, /quiz
+  components/     # ui, ConditionListEditor, TankView, FeuxView, QuizRunner, SymbolArt
+  content/        # quiz.ts (banques de questions), course.ts (fiches réflexes), artIds.ts
   engine/         # interpreters.ts : moteurs Grafcet / Ladder / Blocs
   programs/       # examples.ts : programmes exemples par machine
   screens/        # GrafcetEditor, LadderEditor, BlocksEditor, SimulationScreen
