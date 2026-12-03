@@ -39,3 +39,17 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Règle APK (obligatoire)
+
+Après toute modification du code, demander à l'utilisateur s'il faut générer un APK :
+
+- Si la réponse est **non**, ne rien faire de plus.
+- Si la réponse est **oui** :
+  1. Noter la branche d'origine (en général `main`) et son état propre (commit, fichiers non suivis).
+  2. Créer une branche dédiée depuis la branche d'origine, nommée `apk/vX.Y.Z` (version cohérente avec `app.json`).
+  3. Sur cette branche, générer l'APK et committer **uniquement** l'artefact APK : c'est la seule différence de la branche par rapport à la branche d'origine. Ne jamais y mélanger de changement de code.
+  4. Pousser la branche `apk/vX.Y.Z` si un partage distant est souhaité.
+  5. Revenir sur la branche d'origine (`git checkout main`) avant de poursuivre tout autre travail.
+
+L'APK ne doit donc jamais être commité sur `main` : il vit exclusivement sur une branche `apk/*`.
