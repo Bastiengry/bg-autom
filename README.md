@@ -107,10 +107,12 @@ démonstration Ladder).
 2. **Grafcet** (EN 60848) : étapes (actions niveau / Set / Reset), transitions multi-conditions
    (entrées, relais internes posés par Set/Reset, **fronts ↑/↓** — impulsion exacte à la variation,
    pas une confirmation permanente), tempo d'étape,
-   **divergence OU / sauts** (avec condition de branchement), **divergence ET** (fourches `forks` / `waitsFor`),
+   **divergence OU / sauts** (avec condition de branchement), **divergence ET** (fourches `forks` / `waitsFor`,
+   tempo d'étape propre à chaque branche parallèle),
    retour de séquence configurable (`loopTo`).
 3. **Ladder (LD)** : contacts (÷/NON), junctions ET/OU, bobines `( ) / (S) / (R)`,
-   **temporisations** TON (retard à l'enclenchement), TOF (retard au relâchement), TP (impulsion),
+   **temporisations** TON (retard à l'enclenchement), TOF (retard au relâchement), TP (impulsion
+   IEC 61131-3 : déclenchée sur front montant, non re-déclenchable, re-armée à la retombée),
    **compteurs** CTU / CTD avec seuil et reset.
 
 Les programmes exemples (une paire par machine) sont des solutions complètes prêtes à simuler,
@@ -129,7 +131,8 @@ poussoir coupés, VOY. R ; robot → chariot et bombe coupés, VOY. R ; passage 
 
 1. **Détecter l'ouverture** : tout programme doit basculer en état sûr dès `bAru = false`,
    même au milieu d'un cycle. En Grafcet, branche alternative `NON bAru` vers l'étape initiale
-   (ou vers l'étape de confinement pour le passage à niveau : barrière fermée + feux).
+   (cuve : vers une étape de repli AU dédiée, VOY. R allumé ; passage à niveau : vers l'étape de
+   confinement, barrière fermée + feux).
    Un **front** est l'outil du garant vis-à-vis des événements brefs : il ne dure qu'un cycle automate.
    L'éditeur propose **« + Front »** sur toute entrée de la machine (front ↑ par défaut,
    commutable ↑/↓ après ajout avec le bouton **↑/↓**). Fiable dans les trois langages depuis v0.3.4 ;
@@ -204,13 +207,15 @@ la consignation (LOTO), les règles de forçage/débogage et la liste de ce qu'o
 ```
 src/
   app/            # Expo Router : accueil, /editor/[mode]?machine=, /simulation/[mode]?machine=, /quiz
-  components/     # ui, ConditionListEditor, TankView, FeuxView, QuizRunner, SymbolArt
+  components/     # ui, ConditionListEditor, TankView, QuizRunner, SymbolArt
   content/        # quiz.ts (banques de questions), course.ts (fiches réflexes), artIds.ts
   engine/         # interpreters.ts : moteurs Grafcet / Ladder / Blocs
   programs/       # examples.ts : programmes exemples par machine
-  screens/        # GrafcetEditor, LadderEditor, BlocksEditor, SimulationScreen
+  screens/        # éditeurs, SimulationScreen, vues machines (FeuxView, ConveyorView…), quiz
   state/          # programs.tsx : persistance AsyncStorage (contexte React)
   system/         # machines.ts : physique des 6 machines, registres de variables, objectifs
+                  # incidents.ts : scénarios, forçages E/S et validation des missions incident
+                  # editorOps.ts : opérations pures des éditeurs (ids, renumérotation Grafcet…)
   types.ts        # types partagés (Condition union, programmes, machines)
 tests/            # tests Jest (npm test)
 ```
@@ -224,7 +229,8 @@ npx tsc --noEmit   # typecheck
 npx expo lint      # lint
 npm test           # tests Jest : moteur (6 machines × Grafcet/Ladder/Blocs, incidents,
                    # AU NF, fronts), temporisations TON/TOF/TP, compteurs CTU/CTD,
-                   # forks/waitsFor/loopTo, helpers de l'éditeur de conditions
+                   # forks/waitsFor/loopTo, helpers de l'éditeur de conditions,
+                   # physique des machines, incidents, opérations des éditeurs
 ```
 
 ### APK Android
@@ -232,7 +238,8 @@ npm test           # tests Jest : moteur (6 machines × Grafcet/Ladder/Blocs, in
 - Build local : `npx expo prebuild --platform android && cd android && ./gradlew assembleRelease`
 - Build cloud : `eas build --profile preview` (profil `preview` = APK ; `production` = AAB)
 
-L'APK signé le plus récent est committé dans `apk/` (voir les [Releases GitHub](https://github.com/Bastiengry/bg-autom/releases)).
+L'APK n'est jamais committé sur `main` : chaque APK vit sur une branche dédiée `apk/vX.Y.Z`
+(version alignée sur `app.json`) dont il est la seule différence (voir `AGENTS.md`).
 
 ## Limites connues
 

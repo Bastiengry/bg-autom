@@ -135,7 +135,7 @@ export const INCIDENTS: Record<MachineId, Incident[]> = {
     {
       id: 'fNiveau',
       label: 'Capteur N-AM collé à 1',
-      detail: 'Le capteur de niveau amont reste collé à 1 : l’automate croît le sas plein alors qu’il ne l’est pas, et pourrait ouvrir une porte sur un niveau non égalisé.',
+      detail: 'Le capteur de niveau amont reste collé à 1 : l’automate croit le sas plein alors qu’il ne l’est pas, et pourrait ouvrir une porte sur un niveau non égalisé.',
       hint: 'Impossibilité physique : N-AM et N-AV actifs en même temps (le bassin ne peut pas être à la fois vide et plein).',
       mission: 'Réaction sûre : MOTEURS P-AM, P-AV et VANNES coupées, ALARME allumée.',
     },
@@ -143,8 +143,91 @@ export const INCIDENTS: Record<MachineId, Incident[]> = {
       id: 'fPorte',
       label: 'Porte aval bloquée',
       detail: 'La porte aval est commandée mais ne bouge plus (verrou mécanique ou sortie neutralisée) : aucun fin de course P-AV-Ouv malgré la commande.',
-      hint: 'M-PVAL commandée depuis plus de 2 s (tempo TON) et P-AV-Ouv toujours inactif.',
+      hint: 'MOTEUR P-AV commandé depuis plus de 2 s (tempo TON) et P-AV-Ouv toujours inactif.',
       mission: 'Signale le défaut : ALARME allumée.',
     },
   ],
 };
+
+/**
+ * Forcages d'entrees d'un incident (capteur colle, cable AU coupe, brouillage) :
+ * ce que l'automate LIT. Renvoie une nouvelle table, sans muter `vars`.
+ */
+export function applyIncidentInputs(
+  machine: MachineId,
+  incident: string | null,
+  vars: Record<string, boolean>,
+): Record<string, boolean> {
+  const v = { ...vars };
+  if (!incident) return v;
+  if (incident === 'fCable') v.bAru = false;
+  if (incident === 'fHaut' && machine === 'cuve') v.sHaut = true;
+  if (incident === 'fCapteur' && machine === 'robot') v.pDroite = true;
+  if (incident === 'fCapteur' && machine === 'pniveau') v.dEntree = true;
+  if (incident === 'fNiveau' && machine === 'ecluse') v.nAm = true;
+  return v;
+}
+
+/**
+ * Forcages de sorties d'un incident (actionneur bloque, sortie piratee) :
+ * ce que le PROCEDE recoit reellement. Les sorties commandees ne sont pas mutees.
+ */
+export function applyIncidentOutputs(
+  machine: MachineId,
+  incident: string | null,
+  commanded: Record<string, boolean>,
+): Record<string, boolean> {
+  const o = { ...commanded };
+  if (!incident) return o;
+  if (machine === 'cuve' && incident === 'fVanne') o.vanneR = false;
+  if (machine === 'feux' && incident === 'fV1') o.v1 = true;
+  if (machine === 'feux' && incident === 'fR2Dead') o.r2 = false;
+  if (machine === 'convoyeur' && incident === 'fMoteur') o.moteur = false;
+  if (machine === 'convoyeur' && incident === 'fPous') o.poussoir = true;
+  if (machine === 'robot' && incident === 'fBombe') o.bombe = true;
+  if (machine === 'pniveau' && incident === 'fBarriere') o.barriere = false;
+  if (machine === 'ecluse' && incident === 'fPorte') o.mPval = false;
+  return o;
+}
+
+/**
+ * Mission d'un incident validee ? On juge les sorties COMMANDEES par le programme
+ * (et non les sorties forcees par l'incident) : sinon « BOMBE coupee » avec une bombe
+ * forcee ouverte, ou « R2 commande » avec un feu R2 mort, seraient impossibles a valider.
+ * `vars` = entrees telles que lues par l'automate (forcages inclus).
+ */
+export function incidentOk(
+  machine: MachineId,
+  incident: string,
+  commanded: Record<string, boolean>,
+  vars: Record<string, boolean>,
+): boolean {
+  const on = (id: string) => !!commanded[id];
+  const off = (id: string) => !commanded[id];
+  if (machine === 'cuve') {
+    if (incident === 'fHaut') return on('voyRouge') && !!vars.sHaut && !vars.sMoyen;
+    return off('vanneR') && off('pompeV') && on('voyRouge');
+  }
+  if (machine === 'feux') {
+    if (incident === 'fCable') return on('r1') && on('r2') && off('v1') && off('o1') && off('v2') && off('o2');
+    return on('r1') && on('r2');
+  }
+  if (machine === 'convoyeur') {
+    if (incident === 'fCable') return off('moteur') && off('poussoir') && on('voyRouge');
+    return off('moteur') && on('voyRouge');
+  }
+  if (machine === 'robot') {
+    if (incident === 'fCapteur') return off('bombe') && on('voyRouge');
+    return off('bombe') && off('avancer') && off('reculer') && on('voyRouge');
+  }
+  if (machine === 'pniveau') {
+    if (incident === 'fCable') return on('barriere') && on('feux');
+    return on('alarme');
+  }
+  if (machine === 'ecluse') {
+    if (incident === 'fNiveau') return off('mPmon') && off('mPval') && off('vRem') && off('vVid') && on('alarme');
+    if (incident === 'fCable') return off('mPmon') && off('mPval') && off('vRem') && off('vVid');
+    return on('alarme');
+  }
+  return false;
+}

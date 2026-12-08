@@ -100,12 +100,39 @@ describe('TP (impulsion)', () => {
     );
   });
 
-  it('se re-arme tant que l\u2019entree reste vraie (semence actuelle du moteur)', () => {
+  it('ne se re-declenche PAS tant que l\u2019entree reste vraie (IEC 61131-3)', () => {
     const p = tp();
     let st = initInterpState();
     for (let i = 0; i < 6; i++) st = run(p, { X: true }, st).state; // impulsion finie au scan 6
-    const r7 = run(p, { X: true }, st);
-    assert(r7.outputs.Y === true, 'TP : le moteur actuel re-arme l\u2019impulsion si l\u2019entree reste vraie');
+    for (let i = 0; i < 10; i++) {
+      const r = run(p, { X: true }, st);
+      st = r.state;
+      assert(r.outputs.Y === false, `TP : entree maintenue, pas de nouvelle impulsion (scan ${i + 7})`);
+    }
+  });
+
+  it('se re-arme apres retombee de l\u2019entree : nouveau front = nouvelle impulsion', () => {
+    const p = tp();
+    let st = initInterpState();
+    for (let i = 0; i < 8; i++) st = run(p, { X: true }, st).state;
+    st = run(p, { X: false }, st).state;
+    const r = run(p, { X: true }, st);
+    assert(r.outputs.Y === true, 'TP : nouveau front montant apres retombee \u2192 nouvelle impulsion');
+  });
+
+  it('un front pendant l\u2019impulsion ne la prolonge pas (non re-declenchable)', () => {
+    const p = tp();
+    let st = initInterpState();
+    const trail: boolean[] = [];
+    for (const x of [true, false, true, false, false, false, false]) {
+      const r = run(p, { X: x }, st);
+      st = r.state;
+      trail.push(!!r.outputs.Y);
+    }
+    assert(
+      JSON.stringify(trail) === JSON.stringify([true, true, true, true, true, false, false]),
+      `TP : impulsion de 5 scans malgre le 2e front, obtenu ${trail.join()}`,
+    );
   });
 
   it('une entree courte donne bien une impulsion complete (plus longue que l\u2019entree)', () => {

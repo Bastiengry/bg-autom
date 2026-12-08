@@ -13,12 +13,13 @@ export interface InterpState {
   mem: Record<string, boolean>;
   tmr: Record<string, { et: number; q: boolean }>;
   ctr: Record<string, { pv: number; q: boolean }>;
-  stepMs: number;
+  /** Grafcet : duree d'activite (ms) de chaque etape active, indexee par numero d'etape. */
+  stepAge: Record<number, number>;
   prev: Record<string, boolean>;
 }
 
 export function initInterpState(): InterpState {
-  return { active: [], mem: {}, tmr: {}, ctr: {}, stepMs: 0, prev: {} };
+  return { active: [], mem: {}, tmr: {}, ctr: {}, stepAge: {}, prev: {} };
 }
 
 export interface EvalContext {
@@ -81,14 +82,20 @@ function advanceTimers(program: LadderProgram, vars: Record<string, boolean>, st
       et = input ? 0 : Math.min(et + TICK_MS, t.presetMs);
       q = input || et < t.presetMs;
     } else {
+      // TP (IEC 61131-3) : l'impulsion part sur front montant de l'entree, dure presetMs
+      // quoi que fasse l'entree, puis ne se re-arme qu'apres retombee de l'entree.
+      const key = '__tp_' + t.id;
+      const rising = input && !state.prev[key];
+      state.prev[key] = input;
       if (prev.q) {
         et = Math.min(et + TICK_MS, t.presetMs);
         q = et < t.presetMs;
-      } else if (input) {
+      } else if (rising) {
         et = 0;
         q = true;
       } else {
-        et = 0;
+        // impulsion terminee : et reste au preset tant que l'entree est maintenue
+        et = input ? prev.et : 0;
         q = false;
       }
     }
@@ -134,7 +141,7 @@ function runGrafcet(
     const node = nodes[i];
     const mainTrue =
       evalAll(node.transition, vars2, state2, ctx) &&
-      (node.afterSeconds === null || state.stepMs >= node.afterSeconds * 1000) &&
+      (node.afterSeconds === null || (state.stepAge[i] ?? 0) >= node.afterSeconds * 1000) &&
       node.waitsFor.every((w) => starting.includes(w));
     let firedAlt: { goto: number } | null = null;
     if (!mainTrue) {
@@ -182,15 +189,16 @@ function runGrafcet(
   }
   const outputsAll = { ...mem3, ...out };
 
-  // Un noeud qui a franchi sa transition (deactivating) et qui re-apparait dans nextSet
-  // (ex. rebouclage loopTo sur lui-meme) est RE-ENTRE : sa tempo d'etape doit se re-armer.
+  // Tempo d'etape individuelle : une etape restee active vieillit d'un tick ; une etape
+  // nouvellement activee, ou RE-ENTREE (franchie puis reactivee, ex. loopTo sur elle-meme),
+  // repart de zero. Les branches paralleles d'une divergence ET ont chacune leur propre age.
   const stillActive = starting.filter((i) => !deactivating.includes(i));
-  const nextStepMs =
-    newActive.length === stillActive.length && newActive.every((i) => stillActive.includes(i))
-      ? state.stepMs + TICK_MS
-      : 0;
+  const stepAge: Record<number, number> = {};
+  for (const i of newActive) {
+    stepAge[i] = stillActive.includes(i) ? (state.stepAge[i] ?? 0) + TICK_MS : 0;
+  }
 
-  return { outputs: outputsAll, state: { ...state, active: newActive, mem: mem3, stepMs: nextStepMs, prev: vars2 } };
+  return { outputs: outputsAll, state: { ...state, active: newActive, mem: mem3, stepAge, prev: vars2 } };
 }
 
 function runLadder(
@@ -199,9 +207,10 @@ function runLadder(
   state: InterpState,
   ctx: EvalContext,
 ): EvalResult {
-  const prevScan = state.prev;
+  // Copies : runProgram ne doit jamais muter l'etat recu (rejouer un scan depuis le meme
+  // etat doit donner le meme resultat).
   const snapshot = varsSnapshot(vars, state.mem);
-  const st2: InterpState = { ...state, prev: prevScan };
+  const st2: InterpState = { ...state, tmr: { ...state.tmr }, ctr: { ...state.ctr }, prev: { ...state.prev } };
   advanceTimers(program, snapshot, st2, ctx);
   advanceCounters(program, snapshot, st2, ctx);
   const current = { ...snapshot };
@@ -229,9 +238,11 @@ function runLadder(
   }
   const mem: Record<string, boolean> = {};
   for (const k of Object.keys(out)) mem[k] = out[k];
-  const nextPrev = { ...snapshot };
-  for (const c of program.counters) {
-    nextPrev['__ctr_' + c.id] = !!prevScan['__ctr_' + c.id];
+  // Historique du scan suivant : variables de ce scan + memoires internes des fronts
+  // (compteurs __ctr_*, impulsions TP __tp_*) mises a jour par advanceCounters/advanceTimers.
+  const nextPrev: Record<string, boolean> = { ...snapshot };
+  for (const k of Object.keys(st2.prev)) {
+    if (k.startsWith('__ctr_') || k.startsWith('__tp_')) nextPrev[k] = st2.prev[k];
   }
   return { outputs: out, state: { ...st2, prev: nextPrev, mem } };
 }

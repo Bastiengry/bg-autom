@@ -27,7 +27,7 @@ import {
   type RobotState,
   type EcluseState,
 } from '../system/machines';
-import { INCIDENTS } from '../system/incidents';
+import { INCIDENTS, applyIncidentInputs, applyIncidentOutputs, incidentOk } from '../system/incidents';
 import { TankView } from '../components/TankView';
 import { FeuxView } from './FeuxView';
 import { ConveyorView } from './ConveyorView';
@@ -38,36 +38,6 @@ import { Card, Chip, Pill, SectionTitle } from '../components/ui';
 
 const PRESS_TICKS = 6;
 const CHRONO_MAX = 120;
-
-function incidentOk(
-  machine: MachineId,
-  incident: string,
-  outputs: Record<string, boolean>,
-  vars: Record<string, boolean>,
-): boolean {
-  const on = (id: string) => !!outputs[id];
-  const off = (id: string) => !outputs[id];
-  if (machine === 'cuve') {
-    if (incident === 'fHaut') return on('voyRouge') && !!vars.sHaut && !vars.sMoyen;
-    return off('vanneR') && off('pompeV') && on('voyRouge');
-  }
-  if (machine === 'feux') return on('r1') && on('r2');
-  if (machine === 'convoyeur') return off('moteur') && on('voyRouge');
-  if (machine === 'robot') {
-    if (incident === 'fBombe') return off('bombe') && off('avancer') && off('reculer') && on('voyRouge');
-    return off('bombe') && on('voyRouge');
-  }
-  if (machine === 'pniveau') {
-    if (incident === 'fCable') return on('barriere') && on('feux');
-    return on('alarme');
-  }
-  if (machine === 'ecluse') {
-    if (incident === 'fNiveau') return off('mPmon') && off('mPval') && on('alarme');
-    if (incident === 'fCable') return off('mPmon') && off('mPval') && off('vRem') && off('vVid');
-    return on('alarme');
-  }
-  return false;
-}
 
 const SPEEDS = [0.5, 1, 2, 5] as const;
 type Speed = (typeof SPEEDS)[number];
@@ -91,7 +61,7 @@ export function SimulationScreen({ mode, machine, onBack, onHome }: Controls) {
   const pressRef = useRef<{ bMarche: number; bArret: number }>({ bMarche: 0, bArret: 0 });
   const chronoRef = useRef<Sample[]>([]);
   const tickCountRef = useRef(0);
-  const faultStartRef = useRef<number | null>(null);
+  const faultStartRef = useRef<{ incident: string; tick: number } | null>(null);
   const seenRef = useRef<Record<string, boolean>>({});
   const lastActualRef = useRef<Record<string, boolean>>({});
   const aruLatchedRef = useRef(false);
@@ -111,10 +81,10 @@ export function SimulationScreen({ mode, machine, onBack, onHome }: Controls) {
     const vars: Record<string, boolean> = {};
     for (const v of def.vars) if (v.kind === 'input') vars[v.id] = false;
     Object.assign(vars, machineInputs(machine, sysRef.current, lastActualRef.current));
-    vars.bAru = incident === 'fCable' ? false : !aruLatchedRef.current;
+    vars.bAru = !aruLatchedRef.current;
     if (pressRef.current.bMarche > 0) vars.bMarche = true;
     if (pressRef.current.bArret > 0) vars.bArret = true;
-    return vars;
+    return applyIncidentInputs(machine, incident, vars);
   }, [def.vars, machine, incident]);
 
   const tick = useCallback(
@@ -122,36 +92,27 @@ export function SimulationScreen({ mode, machine, onBack, onHome }: Controls) {
       if (eStop) return;
       tickCountRef.current += 1;
       const vars = inputVars();
-      if (incident === 'fHaut') vars.sHaut = true;
-      if (incident === 'fCapteur' && machine === 'robot') vars.pDroite = true;
-      if (incident === 'fCable') vars.bAru = false;
-      if (incident === 'fNiveau' && machine === 'ecluse') vars.nAm = true;
-      if (incident === 'fCapteur' && machine === 'pniveau') vars.dEntree = true;
       const run = runProgram(mode, program, vars, interpRef.current, {
         level: numericOf(machine, sysRef.current),
       });
-      let outputs = run.outputs;
-      if (incident === 'fVanne') outputs = { ...outputs, vanneR: false };
-      if (incident === 'fV1') outputs = { ...outputs, v1: true };
-      if (incident === 'fR2Dead') outputs = { ...outputs, r2: false };
-      if (incident === 'fMoteur') outputs = { ...outputs, moteur: false };
-      if (incident === 'fPous') outputs = { ...outputs, poussoir: true };
-      if (incident === 'fBombe') outputs = { ...outputs, bombe: true };
-      if (incident === 'fBarriere') outputs = { ...outputs, barriere: false };
-      if (incident === 'fPorte') outputs = { ...outputs, mPval: false };
+      const commanded = run.outputs;
+      const outputs = applyIncidentOutputs(machine, incident, commanded);
       lastActualRef.current = outputs;
       interpRef.current = run.state;
       const nextSys = stepSystem(machine, sysRef.current, outputs, vars);
       sysRef.current = nextSys;
 
-      if (incident && faultStartRef.current === null) faultStartRef.current = tickCountRef.current;
+      // Debut du defaut : re-arme a chaque changement d'incident (sinon passer d'un
+      // incident a l'autre heriterait du delai deja ecoule).
       if (!incident) faultStartRef.current = null;
+      else if (faultStartRef.current?.incident !== incident)
+        faultStartRef.current = { incident, tick: tickCountRef.current };
       const sinceMs =
         faultStartRef.current === null
           ? Infinity
-          : (tickCountRef.current - faultStartRef.current) * TICK_MS;
+          : (tickCountRef.current - faultStartRef.current.tick) * TICK_MS;
       if (incident && sinceMs >= 500 && !seenRef.current[incident]) {
-        const ok = incidentOk(machine, incident, outputs, vars);
+        const ok = incidentOk(machine, incident, commanded, vars);
         if (ok) {
           seenRef.current[incident] = true;
           setSeen({ ...seenRef.current });

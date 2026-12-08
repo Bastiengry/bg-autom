@@ -26,10 +26,13 @@ const never = (x: string): Condition[] => [v(x), notV(x)];
 function cuveGrafcet(): GrafcetProgram {
   // Arret ARRÊT de categorie 1 (IEC 60204-1) : la cuve TERMINE la phase en cours
   // (front ↑ de bArret → mémoriser via M1, finir la phase, puis attendre MARCHE).
-  // L’AU (bAru NF) reste un arrêt de catégorie 0 : coupure immédiate (branche aru).
+  // L’AU (bAru NF) reste un arrêt de catégorie 0 : coupure immédiate vers l’étape de
+  // repli AU (6) — vanne et pompe coupées, VOY. R allumé — verrouillée jusqu’au retour
+  // de l’AU sain ET à un acquit MARCHE.
+  const aruCuve = { condition: [notV('bAru')], goto: 6 };
   const p = emptyGrafcet();
   p.nodes = [
-    { actions: [{ varId: 'M1', mode: 'reset' }], transition: [v('bMarche')], afterSeconds: null, alt: [], forks: [], waitsFor: [] },
+    { actions: [{ varId: 'M1', mode: 'reset' }], transition: [v('bMarche'), v('bAru')], afterSeconds: null, alt: [], forks: [], waitsFor: [] },
     {
       actions: [
         { varId: 'vanneR', mode: 'level' },
@@ -37,7 +40,7 @@ function cuveGrafcet(): GrafcetProgram {
       ],
       transition: never('sHaut'),
       afterSeconds: null,
-      alt: [aruBranch(), { condition: [edgeArret()], goto: 3 }, { condition: [v('sHaut')], goto: 2 }],
+      alt: [aruCuve, { condition: [edgeArret()], goto: 3 }, { condition: [v('sHaut')], goto: 2 }],
       forks: [],
       waitsFor: [],
     },
@@ -48,7 +51,7 @@ function cuveGrafcet(): GrafcetProgram {
       ],
       transition: never('sBas'),
       afterSeconds: null,
-      alt: [aruBranch(), { condition: [edgeArret()], goto: 4 }, { condition: [v('sBas')], goto: 1 }],
+      alt: [aruCuve, { condition: [edgeArret()], goto: 4 }, { condition: [v('sBas')], goto: 1 }],
       forks: [],
       waitsFor: [],
     },
@@ -60,7 +63,7 @@ function cuveGrafcet(): GrafcetProgram {
       ],
       transition: never('sHaut'),
       afterSeconds: null,
-      alt: [aruBranch(), { condition: [v('sHaut')], goto: 5 }],
+      alt: [aruCuve, { condition: [v('sHaut')], goto: 5 }],
       forks: [],
       waitsFor: [],
     },
@@ -72,11 +75,23 @@ function cuveGrafcet(): GrafcetProgram {
       ],
       transition: [v('sBas')],
       afterSeconds: null,
-      alt: [aruBranch()],
+      alt: [aruCuve],
       forks: [],
       waitsFor: [],
     },
-    { actions: [{ varId: 'M1', mode: 'reset' }], transition: [v('bMarche')], afterSeconds: null, alt: [], forks: [], waitsFor: [] },
+    { actions: [{ varId: 'M1', mode: 'reset' }], transition: [v('bMarche'), v('bAru')], afterSeconds: null, alt: [], forks: [], waitsFor: [] },
+    // 6 : repli AU. Fin de liste : la transition renvoie sur loopTo (remplissage).
+    {
+      actions: [
+        { varId: 'M1', mode: 'reset' },
+        { varId: 'voyRouge', mode: 'level' },
+      ],
+      transition: [v('bAru'), v('bMarche')],
+      afterSeconds: null,
+      alt: [],
+      forks: [],
+      waitsFor: [],
+    },
   ];
   p.loopTo = 1;
   return p;

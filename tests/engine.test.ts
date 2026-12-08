@@ -448,28 +448,34 @@ function runCuveAruLadder() {
 function runCuveAruGrafcet() {
   const program = exampleGrafcet('cuve');
   const machine = 'cuve';
+  const REPLI_AU = program.nodes.length - 1;
   let sys = initSystem(machine);
   let interp = initInterpState();
   let runningSeen = false;
+  let restarted = false;
   for (let i = 0; i < 60; i++) {
-    const vars = { bMarche: i < 6, bArret: false, bAru: !(i >= 20 && i < 26) };
+    // AU de 20 a 25, MARCHE au demarrage puis acquit a 40
+    const vars = { bMarche: i < 6 || (i >= 40 && i < 42), bArret: false, bAru: !(i >= 20 && i < 26) };
     const r = runProgram('grafcet', program, vars, interp, { level: sys.level });
     interp = r.state;
     sys = stepSystem(machine, sys, r.outputs, vars);
     if (i === 19) {
-      assert(interp.active.length === 1 && interp.active[0] !== 0,
-        `grafcet cuve AU: une étape active attendue avant l\u2019AU, actif ${JSON.stringify(interp.active)}`);
+      assert(interp.active.length === 1 && interp.active[0] !== 0 && interp.active[0] !== REPLI_AU,
+        `grafcet cuve AU: une étape de marche attendue avant l’AU, actif ${JSON.stringify(interp.active)}`);
       runningSeen = true;
     }
-    if (i === 21) {
-      assert(interp.active.length === 1 && interp.active[0] === 0,
-        `grafcet cuve AU: retour à l\u2019étape initiale attendu, actif ${JSON.stringify(interp.active)}`);
-      assert(!r.outputs.vanneR && !r.outputs.pompeV, 'grafcet cuve AU: sorties coupées à l\u2019étape initiale');
+    if (i >= 21 && i < 40) {
+      assert(interp.active.length === 1 && interp.active[0] === REPLI_AU,
+        `grafcet cuve AU: étape de repli AU attendue (verrouillée sans MARCHE), tick ${i}, actif ${JSON.stringify(interp.active)}`);
+      assert(!r.outputs.vanneR && !r.outputs.pompeV, 'grafcet cuve AU: vanne et pompe coupées');
+      assert(r.outputs.voyRouge, 'grafcet cuve AU: VOY. R allumé');
     }
+    if (i >= 41 && r.outputs.vanneR) restarted = true;
   }
-  assert(runningSeen, 'grafcet cuve AU: le Grafcet tournait avant l\u2019AU');
+  assert(runningSeen, 'grafcet cuve AU: le Grafcet tournait avant l’AU');
+  assert(restarted, 'grafcet cuve AU: l’acquit MARCHE (AU sain) relance le remplissage');
   assert(sys.kind === 'cuve' && sys.aruSeen, 'grafcet cuve AU: sys.aruSeen attendu');
-  console.log('\u2713 Grafcet cuve AU NF : branche alt \u2192 retour à l\u2019étape 0, sorties coupées, MARCHE relance');
+  console.log('✓ Grafcet cuve AU NF : repli AU (sorties coupées, VOY. R), verrouillé jusqu’à l’acquit MARCHE');
 }
 
 function runCuveBlocksAru() {

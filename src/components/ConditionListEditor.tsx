@@ -5,6 +5,7 @@ import type { Condition, MachineId } from '../types';
 import { Chip, ItemPicker } from './ui';
 import { MACHINES } from '../system/machines';
 import { conditionLabel, contactItems, frontItems } from '../system/conditions';
+import { addCondition, conditionFromItemId } from '../system/editorOps';
 
 export { conditionLabel, contactItems } from '../system/conditions';
 
@@ -32,15 +33,11 @@ export default function ConditionListEditor({
   const [modal, setModal] = useState<null | 'contact' | 'front' | 'seuil' | 'tempo' | 'compteur'>(null);
 
   const add = (c: AnyCondition) => onChange([...conditions, c]);
-  const addContact = (id: string) => {
-    const varId = id.slice(4);
-    if (conditions.some((c) => c.type === 'var' && c.varId === varId)) return;
-    add({ type: 'var', varId, negated: false });
-  };
-  const addFront = (id: string) => {
-    const varId = id.slice(5);
-    if (conditions.some((c) => c.type === 'edge' && c.varId === varId)) return;
-    add({ type: 'edge', varId, dir: 'rising' });
+  // Les items du selecteur sont prefixes « var: » / « timer: » / « counter: » :
+  // conditionFromItemId fait la conversion (l'ancien slice(5) tronquait l'id du front).
+  const addFromItem = (id: string, as: 'contact' | 'front' = 'contact') => {
+    const c = conditionFromItemId(id, as);
+    if (c) onChange(addCondition(conditions, c));
   };
 
   const patch = (i: number, p: Partial<AnyCondition>) => {
@@ -79,7 +76,7 @@ export default function ConditionListEditor({
         visible={modal === 'contact'}
         title="Contact / capteur / relais"
         items={contactItems(machine)}
-        onSelect={addContact}
+        onSelect={(id) => addFromItem(id)}
         onClose={() => setModal(null)}
       />
       <ItemPicker
@@ -87,7 +84,7 @@ export default function ConditionListEditor({
         title="Front (entrée seulement)"
         items={frontItems(machine)}
         onSelect={(id) => {
-          addFront(id);
+          addFromItem(id, 'front');
           setModal(null);
         }}
         onClose={() => setModal(null)}
@@ -97,7 +94,7 @@ export default function ConditionListEditor({
         title="Fin de tempo"
         items={timers.map((id) => ({ id: `timer:${id}`, label: `${id}.Q` }))}
         onSelect={(id) => {
-          add({ type: 'timerContact', timerId: id.slice(6) });
+          addFromItem(id);
           setModal(null);
         }}
         onClose={() => setModal(null)}
@@ -107,7 +104,7 @@ export default function ConditionListEditor({
         title="Seuil compteur"
         items={counters.map((id) => ({ id: `counter:${id}`, label: `${id}.Q` }))}
         onSelect={(id) => {
-          add({ type: 'counterContact', counterId: id.slice(8) });
+          addFromItem(id);
           setModal(null);
         }}
         onClose={() => setModal(null)}

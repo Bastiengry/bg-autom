@@ -297,7 +297,7 @@ function ecluseStep(s: EcluseState, o: Record<string, boolean>): EcluseState {
       boat = 'aval';
       sens = 'mont';
     }
-    let nSpawn = s.nSpawn + 1;
+    const nSpawn = s.nSpawn + 1;
     return { kind: 'ecluse', lvl, pAm, pAv, boat, sens, nSpawn, tSpawn, transits, danger };
   }
   return { kind: 'ecluse', lvl, pAm, pAv, boat, sens, nSpawn: s.nSpawn, tSpawn, transits, danger };
@@ -586,7 +586,7 @@ export function objectives(machine: MachineId, s: MachineState): { label: string
       { label: 'Allumer un feu vert (voie 1 ou 2)', done: s.seenV },
       { label: 'Enchaîner V → O → R sur chaque voie (1 cycle complet)', done: s.cycles >= 1 },
       { label: 'Enchaîner 3 cycles complets', done: s.cycles >= 3 },
-      { label: 'Jamais de feu vert des deux voies simultanément', done: s.conflicts === 0 },
+      { label: 'Jamais de feu vert des deux voies simultanément', done: s.cycles >= 1 && s.conflicts === 0 },
     ];
   }
   if (machine === 'convoyeur' && s.kind === 'convoyeur') {

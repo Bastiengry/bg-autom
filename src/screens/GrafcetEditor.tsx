@@ -14,6 +14,7 @@ import type {
 import { exampleGrafcet } from '../programs/examples';
 import { Card, Chip, ItemPicker, Pill, Screen, SectionTitle } from '../components/ui';
 import ConditionListEditor, { conditionLabel } from '../components/ConditionListEditor';
+import { removeGrafcetStep } from '../system/editorOps';
 
 type VarId = string;
 
@@ -60,8 +61,8 @@ export function GrafcetEditor({
 
   const removeStep = () => {
     if (nodes.length <= 1) return;
-    const next = nodes.filter((_, i) => i !== idx);
-    set('grafcet', machine, { ...program, nodes: next, loopTo: Math.min(program.loopTo, next.length - 1) });
+    // Renumerote forks / waitsFor / alt.goto / loopTo (sinon ils pointent sur la mauvaise etape).
+    set('grafcet', machine, removeGrafcetStep(program, idx));
     setSelected(Math.max(0, idx - 1));
   };
 

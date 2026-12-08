@@ -7,9 +7,10 @@ import type { Condition, Condition as AnyCondition, LadderCounter, LadderProgram
 import { exampleLadder } from '../programs/examples';
 import { Card, Chip, ItemPicker, Pill, Screen, SectionTitle } from '../components/ui';
 import ConditionListEditor, { conditionLabel, contactItems } from '../components/ConditionListEditor';
+import { ITEM_PREFIX, addRungTerm, conditionFromItemId, nextFreeId, removeRungTerm } from '../system/editorOps';
 
-const NEXT_TIMER_ID = (timers: LadderTimer[]) => `t${timers.length + 1}`;
-const NEXT_COUNTER_ID = (counters: LadderCounter[]) => `c${counters.length + 1}`;
+const NEXT_TIMER_ID = (timers: LadderTimer[]) => nextFreeId('t', timers.map((t) => t.id));
+const NEXT_COUNTER_ID = (counters: LadderCounter[]) => nextFreeId('c', counters.map((c) => c.id));
 
 const COIL_LABELS: Record<LadderRung['coilType'], string> = {
   coil: '( )',
@@ -37,13 +38,8 @@ function RungCard({
   const [picking, setPicking] = useState<null | 'term' | 'output'>(null);
 
   const addTerm = (id: string) => {
-    const varId = id.slice(4);
-    if (rung.terms.some((t) => t.type === 'var' && t.varId === varId)) return;
-    onUpdate({
-      ...rung,
-      terms: [...rung.terms, { type: 'var', varId, negated: false }],
-      junctions: [...rung.junctions, 'AND'],
-    });
+    const c = conditionFromItemId(id);
+    if (c) onUpdate(addRungTerm(rung, c));
   };
 
   const patch = (p: Partial<LadderRung>) => onUpdate({ ...rung, ...p });
@@ -55,11 +51,7 @@ function RungCard({
     patch({ terms: terms as Condition[] });
   };
 
-  const removeTerm = (i: number) => {
-    const terms = rung.terms.filter((_, j) => j !== i);
-    const junctions = rung.junctions.filter((_, j) => j !== i - 1);
-    patch({ terms, junctions });
-  };
+  const removeTerm = (i: number) => onUpdate(removeRungTerm(rung, i));
 
   const flipJunction = (i: number) => {
     const junctions = [...rung.junctions];
@@ -125,15 +117,6 @@ function RungCard({
 
       <View style={styles.rowGap}>
         <Chip label="+ Contact" selected={false} onPress={() => setPicking('term')} />
-        {timers.length > 0 ? (
-          <ItemPicker
-            visible={false}
-            title=""
-            items={[]}
-            onSelect={() => undefined}
-            onClose={() => undefined}
-          />
-        ) : null}
       </View>
 
       <ItemPicker
@@ -145,25 +128,7 @@ function RungCard({
           ...counters.map((id) => ({ id: `counter:${id}`, label: `${id}.Q`, detail: 'Contact seuil atteint' })),
         ]}
         onSelect={(id) => {
-          if (id.startsWith('timer:')) {
-            const timerId = id.slice(6);
-            if (!rung.terms.some((t) => t.type === 'timerContact' && t.timerId === timerId)) {
-              patch({
-                terms: [...rung.terms, { type: 'timerContact', timerId }],
-                junctions: [...rung.junctions, 'AND'],
-              });
-            }
-          } else if (id.startsWith('counter:')) {
-            const counterId = id.slice(8);
-            if (!rung.terms.some((t) => t.type === 'counterContact' && t.counterId === counterId)) {
-              patch({
-                terms: [...rung.terms, { type: 'counterContact', counterId }],
-                junctions: [...rung.junctions, 'AND'],
-              });
-            }
-          } else {
-            addTerm(id);
-          }
+          addTerm(id);
           setPicking(null);
         }}
         onClose={() => setPicking(null)}
@@ -173,7 +138,7 @@ function RungCard({
         title="Bobine pilotée par ce rang"
         items={MACHINES[machine].vars.map((v) => ({ id: `var:${v.id}`, label: v.label, detail: v.detail }))}
         onSelect={(id) => {
-          patch({ output: id.slice(4) });
+          patch({ output: id.slice(ITEM_PREFIX.var.length) });
           setPicking(null);
         }}
         onClose={() => setPicking(null)}
