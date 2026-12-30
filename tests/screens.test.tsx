@@ -78,15 +78,12 @@ describe('progression enregistrée', () => {
     const map = blankMap();
     map.ladder.portail = exampleLadder('portail');
     await AsyncStorage.setItem(STORAGE_KEY, serialize(map));
-    jest.useFakeTimers();
-    try {
-      await open('/simulation/ladder?machine=portail');
-      await fireEvent.press(screen.getAllByText('MARCHE')[0]);
-      await act(async () => jest.advanceTimersByTime(15_000));
-      expect((await saved()).missions).toEqual(expect.arrayContaining(['portail:0', 'portail:1']));
-    } finally {
-      jest.useRealTimers();
-    }
+    // renderRouter active déjà les faux timers. Ne pas rétablir les vrais ici : le démontage de
+    // l'écran se ferait avec d'autres timers que son rendu, et bloque le test suivant sous Node 22.
+    await open('/simulation/ladder?machine=portail');
+    await fireEvent.press(screen.getAllByText('MARCHE')[0]);
+    await act(async () => jest.advanceTimersByTime(15_000));
+    expect((await saved()).missions).toEqual(expect.arrayContaining(['portail:0', 'portail:1']));
   });
 
   it('effacer demande une confirmation', async () => {
