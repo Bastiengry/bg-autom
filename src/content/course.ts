@@ -2,7 +2,9 @@ export type CourseBlock =
   | { kind: 'p'; text: string }
   | { kind: 'list'; items: string[] }
   | { kind: 'steps'; items: string[] }
-  | { kind: 'warn'; items: string[] };
+  | { kind: 'warn'; items: string[] }
+  | { kind: 'code'; text: string }
+  | { kind: 'table'; head: string[]; rows: string[][] };
 
 export interface CourseFiche {
   id: string;

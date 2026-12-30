@@ -25,7 +25,7 @@ describe('catalogue des incidents', () => {
 
   it('chaque incident a un effet : il force au moins une entree ou une sortie', () => {
     for (const m of MACHINE_IDS) {
-      const ins = Object.fromEntries(MACHINES[m].vars.filter((v) => v.kind === 'input').map((v) => [v.id, v.id === 'bAru']));
+      const ins = { ...machineInputs(m, initSystem(m), {}) };
       const outs = Object.fromEntries(MACHINES[m].vars.filter((v) => v.kind === 'output').map((v) => [v.id, false]));
       for (const inc of INCIDENTS[m]) {
         const changed =

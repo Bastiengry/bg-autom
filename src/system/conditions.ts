@@ -16,7 +16,7 @@ export function conditionLabel(c: Condition, machine: MachineId): string {
     case 'edge':
       return `front ${c.dir === 'rising' ? '\u2191' : '\u2193'} ${varLabel(c.varId)}`;
     case 'level':
-      return `${c.op === '>=' ? 'Niveau \u2265' : 'Niveau \u2264'} ${c.value} %`;
+      return `${MACHINES[machine].numericLabel ?? 'Niveau'} ${c.op === '>=' ? '\u2265' : '\u2264'} ${c.value} %`;
     case 'timerContact':
       return `${c.timerId}.Q`;
     case 'counterContact':

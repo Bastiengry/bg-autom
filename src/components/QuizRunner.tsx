@@ -4,6 +4,8 @@ import { Card, Pill, SectionTitle } from './ui';
 import { C } from '../theme';
 import { prepareRun, type QuizDef } from '../content/quiz';
 import { SymbolArt } from './SymbolArt';
+import { withQuiz } from '../state/progress';
+import { useProgress } from '../state/progressContext';
 
 const OK_MESSAGE = ['Parfait !', 'Exact !', 'Bien vu !', 'C’est ça !'];
 const KO_MESSAGE = ['Raté…', 'Presque…', 'Ce n’est pas ça…'];
@@ -19,6 +21,7 @@ export function QuizRunner({ quiz }: { quiz: QuizDef }) {
   const [picked, setPicked] = useState<number | null>(null);
   const [score, setScore] = useState(0);
   const [done, setDone] = useState(false);
+  const { update } = useProgress();
 
   const q = questions[index];
   const total = questions.length;
@@ -32,6 +35,7 @@ export function QuizRunner({ quiz }: { quiz: QuizDef }) {
   const next = () => {
     if (index + 1 >= total) {
       setDone(true);
+      update((p) => withQuiz(p, quiz.id, score, total));
       return;
     }
     setIndex((i) => i + 1);

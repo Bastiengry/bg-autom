@@ -72,7 +72,8 @@ function evalAll(conds: Condition[], vars: Record<string, boolean>, state: Inter
 function advanceTimers(program: LadderProgram, vars: Record<string, boolean>, state: InterpState, ctx: EvalContext) {
   for (const t of program.timers) {
     const input = evalAll(t.input, vars, state, ctx);
-    const prev = state.tmr[t.id] ?? { et: 0, q: false };
+    // Un TOF jamais active est deja « ecoule » : sinon sa sortie serait vraie pendant PT au demarrage.
+    const prev = state.tmr[t.id] ?? { et: t.type === 'TOF' ? t.presetMs : 0, q: false };
     let et = prev.et;
     let q = false;
     if (t.type === 'TON') {

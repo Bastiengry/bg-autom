@@ -1,6 +1,8 @@
 import type { MachineId, VarDef } from '../types';
+import { SCENARIO_DEFS, isStateOf, scenarioOf, type ScenarioState } from './scenarios';
+import { TICK_MS } from './tick';
 
-export const TICK_MS = 100;
+export { TICK_MS };
 
 export interface CuveState {
   kind: 'cuve';
@@ -71,7 +73,7 @@ export interface EcluseState {
   danger: number;
 }
 
-export type MachineState = CuveState | FeuxState | ConvoyeurState | RobotState | PNiveauState | EcluseState;
+export type MachineState = CuveState | FeuxState | ConvoyeurState | RobotState | PNiveauState | EcluseState | ScenarioState;
 
 export interface MachineDef {
   id: MachineId;
@@ -484,9 +486,12 @@ export const MACHINES: Record<MachineId, MachineDef> = {
         ? `Bassin : ${Math.round(s.lvl)} % (aval 0 / amont 100) — Portes : AM ${Math.round(s.pAm)} % / AV ${Math.round(s.pAv)} % — Bateau : ${s.boat ?? 'aucun'} (${s.sens}) — Transits : ${s.transits} — Dangers : ${s.danger}`
         : '',
   },
+  ...SCENARIO_DEFS,
 };
 
 export function initSystem(machine: MachineId): MachineState {
+  const scenario = scenarioOf(machine);
+  if (scenario) return scenario.init();
   if (machine === 'cuve') return { kind: 'cuve', level: 0, phase: 'idle', cycles: 0, aruSeen: false, aruStopped: false, restartSeen: false, wasRunning: false };
   if (machine === 'feux') return { kind: 'feux', tMs: 0, phase: 'none', cycles: 0, conflicts: 0, seenV: false };
   if (machine === 'convoyeur') return { kind: 'convoyeur', parts: [], tSpawn: TRI_SPAWN_MS - 2000, entered: 0, moveActual: false, okA: 0, okB: 0, errs: 0, misses: 0 };
@@ -501,6 +506,8 @@ export function stepSystem(
   outputs: Record<string, boolean>,
   inputs: Record<string, boolean> = {},
 ): MachineState {
+  const scenario = scenarioOf(machine);
+  if (scenario) return isStateOf(machine, s) ? scenario.step(s, outputs) : s;
   if (machine === 'cuve') return cuveStep(s as CuveState, outputs, inputs);
   if (machine === 'feux') return feuxStep(s as FeuxState, outputs);
   if (machine === 'convoyeur') return convoyeurStep(s as ConvoyeurState, outputs);
@@ -510,6 +517,8 @@ export function stepSystem(
 }
 
 export function numericOf(machine: MachineId, s: MachineState): number {
+  const scenario = scenarioOf(machine);
+  if (scenario) return isStateOf(machine, s) ? scenario.numeric(s) : 0;
   if (machine === 'cuve' && s.kind === 'cuve') return s.level;
   if (machine === 'robot' && s.kind === 'robot') return s.painted;
   if (machine === 'ecluse' && s.kind === 'ecluse') return s.lvl;
@@ -521,6 +530,8 @@ export function machineInputs(
   s: MachineState,
   actual: Record<string, boolean>,
 ): Record<string, boolean> {
+  const scenario = scenarioOf(machine);
+  if (scenario) return isStateOf(machine, s) ? scenario.inputs(s, actual) : {};
   const vars: Record<string, boolean> = {};
   if (machine === 'cuve' && s.kind === 'cuve') {
     vars.bAru = true;
@@ -572,6 +583,8 @@ export function varsOf(machine: MachineId): VarDef[] {
 }
 
 export function objectives(machine: MachineId, s: MachineState): { label: string; done: boolean }[] {
+  const scenario = scenarioOf(machine);
+  if (scenario) return isStateOf(machine, s) ? scenario.objectives(s) : [];
   if (machine === 'cuve' && s.kind === 'cuve') {
     return [
       { label: 'L’AU (NF) coupe la machine en marche (logique inversée)', done: s.aruSeen && s.aruStopped },

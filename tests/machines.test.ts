@@ -31,7 +31,7 @@ const steps = <S extends MachineState>(m: MachineId, s: S, out: Record<string, b
 };
 
 describe('definitions des machines', () => {
-  it('les 6 machines ont un etat initial du bon type', () => {
+  it('toutes les machines ont un etat initial du bon type', () => {
     for (const m of MACHINE_IDS) {
       const s = initSystem(m);
       expect(s.kind).toBe(m);
@@ -78,7 +78,7 @@ describe('definitions des machines', () => {
     for (const m of MACHINE_IDS) {
       expect(numericOf(m, initSystem(m))).toBe(0);
       if (MACHINES[m].numericLabel === null) {
-        expect(['feux', 'convoyeur', 'pniveau']).toContain(m);
+        expect(['feux', 'convoyeur', 'pniveau', 'portail', 'conditionnement']).toContain(m);
       }
     }
   });

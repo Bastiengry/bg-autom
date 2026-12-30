@@ -91,7 +91,7 @@ export function GrafcetEditor({
   };
 
   return (
-    <Screen
+    <Screen back
       title="Éditeur Grafcet"
       subtitle="Tape une étape pour l'éditer. X0 = étape initiale (tout à 0). Actions : valeur soulignée = directe (level), S: = mémorisée, R: = dé-mémorisée. Tempo = condition « après n s » dans l'étape."
     >

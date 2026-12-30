@@ -6,6 +6,7 @@ import type {
   MachineId,
 } from '../types';
 import { emptyBlocks, emptyGrafcet } from '../types';
+import { SCENARIO_EXAMPLES } from './scenarioExamples';
 
 const v = (varId: string): Condition => ({ type: 'var', varId, negated: false });
 const notV = (varId: string): Condition => ({ type: 'var', varId, negated: true });
@@ -326,6 +327,8 @@ function ecluseGrafcet(): GrafcetProgram {
 }
 
 export function exampleGrafcet(machine: MachineId): GrafcetProgram {
+  const scenario = SCENARIO_EXAMPLES[machine];
+  if (scenario) return scenario.grafcet();
   if (machine === 'cuve') return cuveGrafcet();
   if (machine === 'convoyeur') return convoyeurGrafcet();
   if (machine === 'robot') return robotGrafcet();
@@ -583,6 +586,8 @@ function ecluseLadder(): LadderProgram {
 }
 
 export function exampleLadder(machine: MachineId): LadderProgram {
+  const scenario = SCENARIO_EXAMPLES[machine];
+  if (scenario) return scenario.ladder();
   if (machine === 'cuve') return cuveLadder();
   if (machine === 'convoyeur') return convoyeurLadder();
   if (machine === 'robot') return robotLadder();
@@ -665,6 +670,8 @@ function ecluseBlocks(): BlocksProgram {
 }
 
 export function exampleBlocks(machine: MachineId): BlocksProgram {
+  const scenario = SCENARIO_EXAMPLES[machine];
+  if (scenario) return scenario.blocks();
   if (machine === 'cuve') return cuveBlocks();
   if (machine === 'convoyeur') return convoyeurBlocks();
   if (machine === 'robot') return robotBlocks();

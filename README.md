@@ -1,9 +1,15 @@
 # BG Autom — Labo d'automatisme (React Native / Expo)
 
 Application mobile d'apprentissage de l'automatisme : l'utilisateur **programme l'automate**
-et la machine exécute son programme en temps réel. 6 machines : remplissage de cuve,
-feux de carrefour, **tri sur convoyeur**, **robot de peinture**, **passage à niveau**,
-**🚤 écluse** (exercice guidé).
+et la machine exécute son programme en temps réel. 10 machines, 17 cours, 6 labos interactifs
+et 8 quiz, orientés **Siemens** (TIA Portal) et **Schneider** (Control Expert), avec un volet
+supervision (**Panorama**, **ICONICS**, **CIMPLICITY**).
+
+## Navigation
+
+Cinq onglets en bas de l'écran : **Accueil** (progression, reprise, labos), **Apprendre** (cours),
+**Atelier** (machines), **Quiz**, **Profil** (progression, marque d'automate, version de l'application).
+Les cours, éditeurs, simulations et labos s'ouvrent par-dessus, avec un bouton retour.
 
 ## Les machines
 
@@ -76,6 +82,25 @@ les portes ouvertes, `ALARME` les défauts.
 **Mission** : faire franchir les bateaux dans les **deux sens** (3 éclusages), sans aucune porte
 commandée hors égalisation (0 danger), et tout remettre au repos (portes fermées) entre deux bateaux.
 
+### Scénarios v0.5
+
+| Machine | Ce qu'elle fait travailler |
+|---|---|
+| 🔥 **Four industriel** | Mesure analogique mise à l'échelle, hystérésis, retour ventilateur, rupture de sonde 4–20 mA |
+| 🏠 **Portail automatique** | Verrouillage des deux sens de marche, cellule en sécurité positive, surveillance du temps de course |
+| 🧪 **Mélangeur (batch)** | Dosages en parallèle (divergence / convergence ET), temps d'agitation, qualité du lot |
+| 🍾 **Mise en carton** | Compteur CTU, remise à zéro par le changement de carton, tapis bloqué |
+
+Leur physique est dans `src/system/scenarios.ts`, leurs solutions dans `src/programs/scenarioExamples.ts`.
+
+## Export vers un automate réel
+
+La fiche d'une machine affiche une table d'adresses indicative (Siemens `%I0.0`, Modicon M340/M580
+`%I0.1.0`) et exporte le programme **Ladder** en SCL ou en ST. Le code garde l'ordre d'évaluation du
+simulateur ; `tests/export.test.ts` exécute le ST généré et le compare au moteur cycle par cycle.
+Le code n'a pas été compilé dans TIA Portal ni Control Expert : à relire et à tester en simulation.
+Grafcet et Blocs ne s'exportent pas.
+
 ## Exercice guidé : l'écluse
 
 L'intro de la machine déroule le cycle descendant **pas à pas** :
@@ -120,7 +145,7 @@ et réagissent au bouton **ARRÊT** : en Grafcet, chaque étape a une branche al
 l'étape initiale (tout s'arrête, MARCHE relance) ; en Ladder cuve, l'ARRÊT coupe vanne et pompe ;
 en Ladder feux, un relais `MSTOP` passe les deux voies au rouge jusqu'au rappui MARCHE.
 
-## Exercice : arrêt d'urgence à contact NF (les 6 machines)
+## Exercice : arrêt d'urgence à contact NF (toutes les machines)
 
 L'entrée `bAru` de **chaque machine** est câblée en **contact normalement fermé (NF)** :
 `bAru = true` circuit sain, `bAru = false` bouton AU enfoncé **ou** câble coupé. Logique inversée
@@ -162,7 +187,7 @@ poussoir coupés, VOY. R ; robot → chariot et bombe coupés, VOY. R ; passage 
 
 - Horloge automate : tick de 100 ms, vitesse **0,5× / 1× / 2× / 5×**
 - **Pas-à-pas** : pause puis « ▶︎ 1 cycle » pour avancer d'un seul cycle automate
-- **Arrêt d'urgence** : disponible sur les **6 machines** — AU à contact NF (`bAru`) avec boutons « AU » et « Réarmer AU » (verrouillage jusqu'à l'acquit MARCHE), plus l'incident « Coupure câble AU » indistinguable d'un appui
+- **Arrêt d'urgence** : disponible sur **toutes les machines** — AU à contact NF (`bAru`) avec boutons « AU » et « Réarmer AU » (verrouillage jusqu'à l'acquit MARCHE), plus l'incident « Coupure câble AU » indistinguable d'un appui
 - **Missions** : objectifs de validation (cycles complets, feux sans conflit…) cochés en temps réel
 - **Chronogramme** : historique des 120 derniers cycles (entrées / sorties, 100 ms par case)
 - Boutons poussoirs à impulsion, et visualisation dédiée par machine (cuve animée, lampes feux, tapis + colis, chariot de peinture, barrière de passage à niveau, écluse 5 bassins)
@@ -171,7 +196,7 @@ poussoir coupés, VOY. R ; robot → chariot et bombe coupés, VOY. R ; passage 
 
 Chaque machine propose des scénarios de « cyber-OT / sécurité fonctionnelle » : forçage de capteur (BH collé à 1, capteur P-D collé, capteur N-AM collé (incohérence N-AM/N-AV écluse), capteur D-1 brouillé), actionneurs bloqués
 (vanne neutralisée, moteur tapis bloqué, poussoir forcé sorti, bombe forcée ouverte, barrière bloquée, porte d'écluse bloquée
-haute), coupure du câble de l'AU à contact NF (indistinguable d'un appui, présent sur les 6 machines), sortie piratée (feu vert) ou feu mort. Le mode Blocs ne dispose pas de temporisation :
+haute), coupure du câble de l'AU à contact NF (indistinguable d'un appui, présent sur toutes les machines), sortie piratée (feu vert) ou feu mort. Le mode Blocs ne dispose pas de temporisation :
 les missions incidents sont pensées pour Grafcet/Ladder (tempo TON, relais M mémoire). Mission de chaque incident : **détecter** l'anomalie (incohérence capteur,
 comparaison commande / retour lampe L1-L2) et **réagir en état sûr** (voyant d'alarme, tout
 rouge, arrêt process). La mission est validée en temps réel. La partie réseau (Modbus, pare-feux,
@@ -180,45 +205,38 @@ IEC 62443) ferait l'objet d'une application séparée.
 Les programmes sont **sauvegardés automatiquement** (AsyncStorage) par langage et par machine
 (clé `bgautom.programs.v3`).
 
-## Quiz & Réflexes
+## Cours, labos et quiz
 
-Un module d'évaluation (routes `/quiz`) avec **4 quiz** (questions et propositions mélangées à
-chaque partie, explication après chaque réponse, score final) et le **cours « Les réflexes à
-adopter »** en 8 fiches :
+- **Cours** (`src/content/modules.ts`) : fondamentaux, programmation, Siemens et Schneider, régulation et
+  GEMMA, supervision et réseaux, sécurité et méthode (dont les 8 fiches réflexes de `course.ts`).
+- **Labos** (`src/screens/LabScreen.tsx`, logique dans `src/labs/`) : portes logiques, numération,
+  boucle 4–20 mA, TON/TOF/TP, PID, alarmes.
+- **Quiz** (`src/content/quiz.ts`, `quizExtra.ts`) : questions et propositions mélangées, explication après
+  chaque réponse, réussite à 70 %, meilleur score conservé.
 
-1. **🛠️ Réflexes : mise à jour & précautions** (16 questions) — sauvegarde préalable, simulation
-   avant téléchargement, automate en STOP, prévention des opérateurs, essai à vide, versioning,
-   diagnostic, protection par mot de passe.
-2. **👁️ Reconnaissance : symboles & composants** (16 questions) — un dessin s'affiche (SVG :
-   contacts NO/NF, bobines Set, bloc TON, capteur inductif/photoélectrique, poussoir, arrêt
-   d'urgence, moteur, électrovanne, cuve à niveaux, feu, barrière, étape Grafcet, voyant) et
-   l'utilisateur identifie le composant parmi 4 propositions.
-3. **🔤 Vocabulaire de l'automate** (10 questions) — entrées/sorties, relais interne, cycle de
-   balayage, TON/TOF, Set/Reset, fronts, transitions Grafcet, compteurs.
-4. **⚠️ Sécurité des procédés** (8 questions) — situations tirées des machines du labo (train sur
-   un passage à niveau barrière ouverte, porte d'écluse hors égalisation, vert/vert…).
-
-Le cours couvre : le cycle de l'automate, la marche à suivre de modification d'un programme (6
-étapes), les précautions de téléchargement, les essais après mise en service, l'arrêt d'urgence,
-la consignation (LOTO), les règles de forçage/débogage et la liste de ce qu'on ne fait **jamais**.
+La progression est enregistrée sur l'appareil (clé `bgautom.progress.v1`).
 
 ## Architecture
 
 ```
 src/
-  app/            # Expo Router : accueil, /editor/[mode]?machine=, /simulation/[mode]?machine=, /quiz
-  components/     # ui, ConditionListEditor, TankView, QuizRunner, SymbolArt
-  content/        # quiz.ts (banques de questions), course.ts (fiches réflexes), artIds.ts
-  engine/         # interpreters.ts : moteurs Grafcet / Ladder / Blocs
-  programs/       # examples.ts : programmes exemples par machine
-  screens/        # éditeurs, SimulationScreen, vues machines (FeuxView, ConveyorView…), quiz
-  state/          # programs.tsx : persistance AsyncStorage (contexte React)
-  system/         # machines.ts : physique des 6 machines, registres de variables, objectifs
-                  # incidents.ts : scénarios, forçages E/S et validation des missions incident
-                  # editorOps.ts : opérations pures des éditeurs (ids, renumérotation Grafcet…)
-  types.ts        # types partagés (Condition union, programmes, machines)
-tests/            # tests Jest (npm test)
+  app/            # Expo Router : (tabs)/ pour les onglets, puis cours, labo, machine, editor,
+                  # simulation, export, quiz et version par-dessus
+  components/     # ui, Icon (SVG embarqués), CourseBlocks, QuizRunner, éditeur de conditions…
+  content/        # cours, labos, quiz, niveaux, nouveautés
+  engine/         # moteurs Grafcet / Ladder / Blocs
+  labs/           # logique pure des labos
+  programs/       # programmes exemples
+  screens/        # écrans et vues des machines
+  state/          # programmes et progression (AsyncStorage)
+  system/         # physique des machines, incidents, adressage, export SCL / ST
+tests/            # tests Jest : logique et interface
 ```
+
+### Changer de version
+
+Mettre la même version dans `app.json`, `package.json` et en tête de `src/content/changelog.ts` :
+un test vérifie qu'elles concordent.
 
 ## Développement
 
@@ -227,7 +245,7 @@ npm install
 npm start          # Expo dev server
 npx tsc --noEmit   # typecheck
 npx expo lint      # lint
-npm test           # tests Jest : moteur (6 machines × Grafcet/Ladder/Blocs, incidents,
+npm test           # tests Jest : moteur (10 machines × Grafcet/Ladder/Blocs, incidents,
                    # AU NF, fronts), temporisations TON/TOF/TP, compteurs CTU/CTD,
                    # forks/waitsFor/loopTo, helpers de l'éditeur de conditions,
                    # physique des machines, incidents, opérations des éditeurs
@@ -244,4 +262,5 @@ L'APK n'est jamais committé sur `main` : chaque APK vit sur une branche dédié
 ## Limites connues
 
 - Le mode Blocs est sans mémoire (choix pédagogique documenté dans l'UI).
+- Le « CTD » du simulateur compte les fronts descendants jusqu'au seuil ; un CTD IEC 61131-3 décompte depuis PV.
 - Pas de build iOS dans ce dépôt ; interface en français uniquement.

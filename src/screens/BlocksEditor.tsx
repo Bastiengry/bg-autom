@@ -94,7 +94,7 @@ export function BlocksEditor({
   };
 
   return (
-    <Screen
+    <Screen back
       title={`Blocs — ${MACHINES[machine].name}`}
       subtitle="Règles SI / ALORS évaluées à chaque cycle. Sans mémoire : la sortie suit la condition tant qu'elle est vraie."
     >

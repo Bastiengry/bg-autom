@@ -17,8 +17,7 @@ export default function SimulationRoute() {
     <SimulationScreen
       mode={mode}
       machine={machine}
-      onBack={() => router.back()}
-      onHome={() => router.replace('/')}
+      onHome={() => router.dismissTo('/')}
     />
   );
 }

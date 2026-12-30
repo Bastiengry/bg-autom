@@ -7,16 +7,17 @@ import {
   serialize,
   type ProgramsMap,
 } from '../src/state/storage';
+import { MACHINE_IDS } from '../src/types';
 
 describe('persistance des programmes', () => {
   it('la cle de stockage est stable (les programmes sauvegardes doivent survivre aux mises a jour)', () => {
     expect(STORAGE_KEY).toBe('bgautom.programs.v3');
   });
 
-  it('blankMap couvre les 3 modes x 6 machines avec des programmes vides valides', () => {
+  it('blankMap couvre les 3 modes x toutes les machines avec des programmes vides valides', () => {
     const m = blankMap();
     for (const mode of ['grafcet', 'ladder', 'blocks'] as const) {
-      for (const machine of ['cuve', 'feux', 'convoyeur', 'robot', 'pniveau', 'ecluse'] as const) {
+      for (const machine of MACHINE_IDS) {
         expect(m[mode][machine]).toBeDefined();
       }
     }

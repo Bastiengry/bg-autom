@@ -1,7 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { C } from '../theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePrograms } from '../state/programs';
+import { withMissions } from '../state/progress';
+import { useProgress } from '../state/progressContext';
 import {
   MODE_LABELS,
   type AnyProgram,
@@ -27,14 +30,22 @@ import {
   type RobotState,
   type EcluseState,
 } from '../system/machines';
-import { INCIDENTS, applyIncidentInputs, applyIncidentOutputs, incidentOk } from '../system/incidents';
+import {
+  INCIDENTS,
+  applyIncidentInputs,
+  applyIncidentLevel,
+  applyIncidentOutputs,
+  incidentOk,
+} from '../system/incidents';
 import { TankView } from '../components/TankView';
 import { FeuxView } from './FeuxView';
 import { ConveyorView } from './ConveyorView';
 import { RobotView } from './RobotView';
 import { PNiveauView } from './PNiveauView';
 import { EcluseView } from './EcluseView';
-import { Card, Chip, Pill, SectionTitle } from '../components/ui';
+import { ScenarioView, isScenarioState } from './ScenarioViews';
+import { Icon } from '../components/Icon';
+import { BackButton, Card, Chip, Pill, SectionTitle } from '../components/ui';
 
 const PRESS_TICKS = 6;
 const CHRONO_MAX = 120;
@@ -47,11 +58,12 @@ type Sample = Record<string, boolean>;
 interface Controls {
   mode: ProgramMode;
   machine: MachineId;
-  onBack: () => void;
   onHome: () => void;
 }
 
-export function SimulationScreen({ mode, machine, onBack, onHome }: Controls) {
+export function SimulationScreen({ mode, machine, onHome }: Controls) {
+  const insets = useSafeAreaInsets();
+  const { update } = useProgress();
   const { get } = usePrograms();
   const program: AnyProgram = get(mode, machine);
   const def = MACHINES[machine];
@@ -93,7 +105,7 @@ export function SimulationScreen({ mode, machine, onBack, onHome }: Controls) {
       tickCountRef.current += 1;
       const vars = inputVars();
       const run = runProgram(mode, program, vars, interpRef.current, {
-        level: numericOf(machine, sysRef.current),
+        level: applyIncidentLevel(machine, incident, numericOf(machine, sysRef.current)),
       });
       const commanded = run.outputs;
       const outputs = applyIncidentOutputs(machine, incident, commanded);
@@ -168,19 +180,34 @@ export function SimulationScreen({ mode, machine, onBack, onHome }: Controls) {
   };
 
   const mission = objectives(machine, view.sys);
+  // Missions validées : une clé texte stable évite d'écrire la progression à chaque cycle.
+  const doneKey = useMemo(
+    () =>
+      [
+        ...mission.flatMap((m, i) => (m.done ? [`${machine}:${i}`] : [])),
+        ...Object.keys(seen).map((id) => `${machine}:${id}`),
+      ].join('|'),
+    [mission, seen, machine],
+  );
+  useEffect(() => {
+    if (doneKey) update((p) => withMissions(p, doneKey.split('|')));
+  }, [doneKey, update]);
+
   const chronVars = def.vars.filter((v) => v.kind !== 'internal');
 
   return (
     <View style={styles.fill}>
-      <View style={styles.header}>
-        <Pill label="← Éditeur" onPress={onBack} />
+      <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
+        <BackButton />
         <Text style={styles.headerTitle} numberOfLines={1}>
-          {MODE_LABELS[mode]} — {def.icon} {def.name}
+          {def.name} · {MODE_LABELS[mode]}
         </Text>
-        <Pill label="🏠" onPress={onHome} />
+        <Pressable onPress={onHome} hitSlop={10} accessibilityRole="button" accessibilityLabel="Accueil">
+          <Icon name="home-outline" size={24} color={C.text} />
+        </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 32 + insets.bottom }]}>
         <Card>
           {machine === 'cuve' ? (
             <TankView
@@ -201,6 +228,7 @@ export function SimulationScreen({ mode, machine, onBack, onHome }: Controls) {
           {machine === 'pniveau' ? (
             <PNiveauView sys={view.sys as PNiveauState} outputs={view.outputs} />
           ) : null}
+          {isScenarioState(view.sys) ? <ScenarioView sys={view.sys} outputs={view.outputs} /> : null}
           <Text style={styles.describe}>{def.describe(view.sys)}</Text>
         </Card>
 
@@ -250,10 +278,10 @@ export function SimulationScreen({ mode, machine, onBack, onHome }: Controls) {
           </View>
           <View style={styles.row}>
             <Pill label="▶︎ 1 cycle" tone={paused ? 'ok' : 'neutral'} disabled={!paused} onPress={() => tick()} />
-            <Pill label="Reinitialiser" onPress={reset} />
+            <Pill label="Réinitialiser" onPress={reset} />
             <Pill label="■ Arrêt d’urgence" tone="danger" disabled={eStop} onPress={stopAll} />
           </View>
-          {eStop ? <Text style={styles.eStop}>ARRÊT D’URGENCE ACTIF — Reinitialise pour redémarrer</Text> : null}
+          {eStop ? <Text style={styles.eStop}>ARRÊT D’URGENCE ACTIF — Réinitialise pour redémarrer</Text> : null}
           {!paused && !eStop ? <Text style={styles.hint}>Simulation en cours ({speed}×, tick {TICK_MS} ms)</Text> : null}
           {paused && !eStop ? <Text style={styles.hint}>En pause : avance cycle par cycle avec « ▶︎ 1 cycle »</Text> : null}
         </Card>
@@ -372,14 +400,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 12,
-    paddingTop: 48,
     paddingBottom: 10,
-    backgroundColor: C.bg,
+    backgroundColor: C.card,
     borderBottomWidth: 1,
     borderBottomColor: C.border,
   },
   headerTitle: { flex: 1, color: C.text, fontSize: 15, fontWeight: '800' },
-  content: { padding: 16, paddingBottom: 48, gap: 12 },
+  content: { padding: 16, gap: 12, width: '100%', maxWidth: 760, alignSelf: 'center' },
   describe: { color: C.text, fontSize: 13, textAlign: 'center', fontFamily: 'monospace' },
   hint: { color: C.dim, fontSize: 12, lineHeight: 17, marginTop: 6 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },

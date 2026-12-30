@@ -185,7 +185,7 @@ export function LadderEditor({
   };
 
   return (
-    <Screen
+    <Screen back
       title="Éditeur Ladder (LD)"
       subtitle="Rangs : contacts ET/OU → bobine ( ). Bobine : tape ( ) → (S) mémorisation → (R) reset. Relais internes M1… pour mémoriser des phases. Tempo : entrée → contact tN.Q."
     >

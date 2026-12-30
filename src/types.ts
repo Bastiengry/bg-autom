@@ -1,6 +1,27 @@
-export type MachineId = 'cuve' | 'feux' | 'convoyeur' | 'robot' | 'pniveau' | 'ecluse';
+export type MachineId =
+  | 'cuve'
+  | 'feux'
+  | 'convoyeur'
+  | 'robot'
+  | 'pniveau'
+  | 'ecluse'
+  | 'four'
+  | 'portail'
+  | 'melangeur'
+  | 'conditionnement';
 
-export const MACHINE_IDS: MachineId[] = ['cuve', 'feux', 'convoyeur', 'robot', 'pniveau', 'ecluse'];
+export const MACHINE_IDS: MachineId[] = [
+  'cuve',
+  'feux',
+  'convoyeur',
+  'robot',
+  'pniveau',
+  'ecluse',
+  'four',
+  'portail',
+  'melangeur',
+  'conditionnement',
+];
 export type ProgramMode = 'grafcet' | 'ladder' | 'blocks';
 
 export type Condition =

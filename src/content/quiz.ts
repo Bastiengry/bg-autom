@@ -1,4 +1,5 @@
 import type { ArtId } from './artIds';
+import { CONTROL_QUIZ, FUNDAMENTALS_QUIZ, SCADA_QUIZ, VENDOR_QUIZ } from './quizExtra';
 
 export interface QuizQuestion {
   id: string;
@@ -713,7 +714,16 @@ export const PROCESS_QUIZ: QuizDef = {
   ],
 };
 
-export const QUIZZES: QuizDef[] = [REFLEXES_QUIZ, IMAGE_QUIZ, VOCAB_QUIZ, PROCESS_QUIZ];
+export const QUIZZES: QuizDef[] = [
+  FUNDAMENTALS_QUIZ,
+  IMAGE_QUIZ,
+  VOCAB_QUIZ,
+  VENDOR_QUIZ,
+  CONTROL_QUIZ,
+  SCADA_QUIZ,
+  REFLEXES_QUIZ,
+  PROCESS_QUIZ,
+];
 
 export function quizById(id: string | undefined): QuizDef | undefined {
   return QUIZZES.find((q) => q.id === id);

@@ -147,6 +147,98 @@ export const INCIDENTS: Record<MachineId, Incident[]> = {
       mission: 'Signale le défaut : ALARME allumée.',
     },
   ],
+  four: [
+    {
+      id: 'fCable',
+      label: 'Coupure câble AU',
+      detail: 'Le câble du bouton d’arrêt d’urgence NF est coupé (ou l’I/O forcé à 0) : l’automate voit le contact ouvert sans appui.',
+      hint: 'Contact NF ouvert = AU actionné, même traitement quelle que soit la cause. Couper et laisser verrouillé jusqu’au réarmement.',
+      mission: 'Arrêt sûr immédiat : CHAUFFE coupée, VOY. R allumé.',
+    },
+    {
+      id: 'fSonde',
+      label: 'Sonde de température coupée',
+      detail: 'Le fil de la sonde 4–20 mA est rompu : la mesure tombe à 0 % et la carte analogique lève le diagnostic DÉF. SONDE. Sans traitement, le programme croit le four froid et chauffe sans fin.',
+      hint: 'Une boucle 4–20 mA saine ne descend jamais sous 4 mA : c’est ce qui rend la rupture détectable. Exploite DÉF. SONDE.',
+      mission: 'Repli sûr : CHAUFFE coupée, VOY. R allumé.',
+    },
+    {
+      id: 'fVent',
+      label: 'Ventilateur bloqué',
+      detail: 'Le ventilateur est commandé mais ne tourne plus (courroie cassée, disjoncteur déclenché).',
+      hint: 'Compare commande et retour : VENTIL commandé ET R-VENT inactif depuis plus de 1 s (tempo TON).',
+      mission: 'Repli sûr : CHAUFFE coupée, VOY. R allumé.',
+    },
+  ],
+  portail: [
+    {
+      id: 'fCable',
+      label: 'Coupure câble AU',
+      detail: 'Le câble du bouton d’arrêt d’urgence NF est coupé (ou l’I/O forcé à 0) : l’automate voit le contact ouvert sans appui.',
+      hint: 'Contact NF ouvert = AU actionné, même traitement quelle que soit la cause. Couper et laisser verrouillé jusqu’au réarmement.',
+      mission: 'Arrêt sûr immédiat : OUVRIR et FERMER coupés, VOY. R allumé.',
+    },
+    {
+      id: 'fCell',
+      label: 'Cellule en panne',
+      detail: 'La cellule ne voit plus son faisceau en permanence (optique masquée ou câble coupé).',
+      hint: 'Un vrai obstacle finit par s’en aller : CELLULE à 0 depuis plus de 5 s (tempo TON) est un défaut.',
+      mission: 'Ne jamais refermer à l’aveugle : FERMER coupé et VOY. R allumé.',
+    },
+    {
+      id: 'fMoteur',
+      label: 'Moteur bloqué',
+      detail: 'Le moteur est commandé mais le portail ne bouge plus (galet cassé, contacteur collé ouvert).',
+      hint: 'Surveille le temps de course : OUVRIR ou FERMER commandé depuis plus de 6 s sans fin de course.',
+      mission: 'Couper OUVRIR et FERMER, VOY. R allumé (défaut mémorisé).',
+    },
+  ],
+  melangeur: [
+    {
+      id: 'fCable',
+      label: 'Coupure câble AU',
+      detail: 'Le câble du bouton d’arrêt d’urgence NF est coupé (ou l’I/O forcé à 0) : l’automate voit le contact ouvert sans appui.',
+      hint: 'Contact NF ouvert = AU actionné, même traitement quelle que soit la cause. Couper et laisser verrouillé jusqu’au réarmement.',
+      mission: 'Arrêt sûr immédiat : vannes et agitateur coupés, VOY. R allumé.',
+    },
+    {
+      id: 'fVanneA',
+      label: 'Vanne A bloquée fermée',
+      detail: 'La vanne A est commandée mais le produit n’arrive pas : la dose n’est jamais atteinte.',
+      hint: 'Surveille le temps de dosage : VANNE A commandée depuis plus de 8 s (tempo TON) sans DOSE A OK.',
+      mission: 'Abandonner le lot : VANNE A et VANNE B coupées, VOY. R allumé.',
+    },
+    {
+      id: 'fAgit',
+      label: 'Agitateur en panne',
+      detail: 'L’agitateur est commandé mais ne tourne pas (thermique déclenché). Sans contrôle, le lot part non mélangé.',
+      hint: 'Compare commande et retour : AGITATEUR commandé ET R-AGIT inactif depuis plus de 1 s.',
+      mission: 'Ne pas vidanger un mauvais lot : AGITATEUR et VIDANGE coupés, VOY. R allumé.',
+    },
+  ],
+  conditionnement: [
+    {
+      id: 'fCable',
+      label: 'Coupure câble AU',
+      detail: 'Le câble du bouton d’arrêt d’urgence NF est coupé (ou l’I/O forcé à 0) : l’automate voit le contact ouvert sans appui.',
+      hint: 'Contact NF ouvert = AU actionné, même traitement quelle que soit la cause. Couper et laisser verrouillé jusqu’au réarmement.',
+      mission: 'Arrêt sûr immédiat : TAPIS et ÉVACUER coupés, VOY. R allumé.',
+    },
+    {
+      id: 'fCompt',
+      label: 'Cellule de comptage collée',
+      detail: 'D-BOUT reste à 1 : plus aucun front, donc plus aucun comptage. Le carton déborde.',
+      hint: 'Une impulsion normale dure 200 ms : D-BOUT à 1 depuis plus de 1 s (tempo TON) est un défaut.',
+      mission: 'Arrêt sûr : TAPIS coupé, VOY. R allumé.',
+    },
+    {
+      id: 'fTapis',
+      label: 'Tapis bloqué',
+      detail: 'Le tapis est commandé mais n’avance plus (bourrage).',
+      hint: 'Compare commande et retour : TAPIS commandé ET R-TAPIS inactif depuis plus de 1 s.',
+      mission: 'Arrêt sûr : TAPIS coupé, VOY. R allumé (défaut mémorisé).',
+    },
+  ],
 };
 
 /**
@@ -165,7 +257,15 @@ export function applyIncidentInputs(
   if (incident === 'fCapteur' && machine === 'robot') v.pDroite = true;
   if (incident === 'fCapteur' && machine === 'pniveau') v.dEntree = true;
   if (incident === 'fNiveau' && machine === 'ecluse') v.nAm = true;
+  if (incident === 'fSonde' && machine === 'four') v.dFil = true;
+  if (incident === 'fCell' && machine === 'portail') v.cell = false;
+  if (incident === 'fCompt' && machine === 'conditionnement') v.dBout = true;
   return v;
+}
+
+/** Mesure analogique lue par l'automate : une sonde 4-20 mA coupee retombe a 0. */
+export function applyIncidentLevel(machine: MachineId, incident: string | null, level: number): number {
+  return machine === 'four' && incident === 'fSonde' ? 0 : level;
 }
 
 /**
@@ -187,6 +287,14 @@ export function applyIncidentOutputs(
   if (machine === 'robot' && incident === 'fBombe') o.bombe = true;
   if (machine === 'pniveau' && incident === 'fBarriere') o.barriere = false;
   if (machine === 'ecluse' && incident === 'fPorte') o.mPval = false;
+  if (machine === 'four' && incident === 'fVent') o.ventil = false;
+  if (machine === 'portail' && incident === 'fMoteur') {
+    o.ouvrir = false;
+    o.fermer = false;
+  }
+  if (machine === 'melangeur' && incident === 'fVanneA') o.vA = false;
+  if (machine === 'melangeur' && incident === 'fAgit') o.agit = false;
+  if (machine === 'conditionnement' && incident === 'fTapis') o.tapis = false;
   return o;
 }
 
@@ -228,6 +336,20 @@ export function incidentOk(
     if (incident === 'fNiveau') return off('mPmon') && off('mPval') && off('vRem') && off('vVid') && on('alarme');
     if (incident === 'fCable') return off('mPmon') && off('mPval') && off('vRem') && off('vVid');
     return on('alarme');
+  }
+  if (machine === 'four') return off('chauffe') && on('voyRouge');
+  if (machine === 'portail') {
+    if (incident === 'fCell') return off('fermer') && on('voyRouge');
+    return off('ouvrir') && off('fermer') && on('voyRouge');
+  }
+  if (machine === 'melangeur') {
+    if (incident === 'fVanneA') return off('vA') && off('vB') && on('voyRouge');
+    if (incident === 'fAgit') return off('agit') && off('vVid') && on('voyRouge');
+    return off('vA') && off('vB') && off('agit') && off('vVid') && on('voyRouge');
+  }
+  if (machine === 'conditionnement') {
+    if (incident === 'fCable') return off('tapis') && off('evac') && on('voyRouge');
+    return off('tapis') && on('voyRouge');
   }
   return false;
 }
